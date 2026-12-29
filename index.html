@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f6b6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Eleven">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Eleven for me</title>
+<style>
+/* Layout: one narrow diary column, sticky bottom tabs, a row of 11 day marks as the progress motif */
+:root{--paper:#f4f6f5;--card:#fff;--ink:#1c2b2d;--mute:#5d7074;--line:#d7e0df;--accent:#0f6b6e;--on:#fff;--sun:#e9a520;--display:'Fraunces',Georgia,serif;--body:'Figtree',system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#101819;--card:#192527;--ink:#e6efee;--mute:#9bb0b2;--line:#2c3d3f;--accent:#5cc0bd;--on:#08191a;--sun:#f0b840;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#101819;--card:#192527;--ink:#e6efee;--mute:#9bb0b2;--line:#2c3d3f;--accent:#5cc0bd;--on:#08191a;--sun:#f0b840;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body)}
+main{max-width:620px;margin:0 auto;padding:16px 16px 96px}
+h1,h2,h3{font-family:var(--display);line-height:1.2;text-wrap:balance;margin:0 0 8px}h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+.mute{color:var(--mute);font-size:14px}label{display:block;font-weight:600;margin:14px 0 6px;font-size:15px}
+input,textarea,select{width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px}
+textarea{min-height:76px;resize:vertical}
+button{font:inherit;font-weight:600;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;padding:9px 14px;cursor:pointer}
+button.fill,button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.scale button{flex:1;min-width:44px}
+.marks{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin:10px 0 4px}
+.marks i{height:26px;border-radius:13px;border:1px solid var(--line);font:600 11px/24px var(--body);text-align:center;font-style:normal;color:var(--mute)}
+.marks i.done{background:var(--sun);border-color:var(--sun);color:#1c2b2d}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 4px}
+nav button{border:0;color:var(--mute);flex:1;max-width:130px;padding:10px 2px;font-size:14px}nav button[aria-current="page"]{color:var(--accent);box-shadow:inset 0 3px var(--sun)}
+.entry{display:block;width:100%;text-align:left;color:var(--ink);border-color:var(--line);margin-top:8px;font-weight:400}
+.bars{display:flex;align-items:flex-end;gap:3px;height:70px;border-bottom:1px solid var(--line)}.bars i{flex:1;max-width:24px;background:var(--accent);border-radius:3px 3px 0 0}
+#warn{border-color:var(--sun)}
+</style>
+</head>
+<body>
+<main>
+<h1>Eleven for me</h1>
+<div class="mute">11 days, 15 minutes each, for yourself.</div>
+<div class="marks" id="marks" aria-label="Challenge days completed"></div>
+<div id="warn" class="card" hidden>This browser is not saving entries. Use Backup before you close the page.</div>
+<div id="view"></div>
+</main>
+<nav id="nav"></nav>
+<script>
+const C=[
+["Look back, look ahead","Set a timer. Answer the 7 questions on the Start tab, then pick your three January changes.","Which answer surprised you?"],
+["A morning that's yours","Before opening any message or mail, spend 15 minutes on tea, a stretch, prayer or quiet.","How did the day feel when it started with you?"],
+["Walk without a purpose","Walk for 15 minutes with no calls and no step target.","What did you notice?"],
+["Call someone you miss","Ring one person who deserves more of your time. No agenda.","How did you feel afterwards?"],
+["Say one kind no","Decline or postpone one thing that does not need you.","What did the no make room for?"],
+["Return to an old joy","Spend 15 minutes on something you loved ten years ago: music, sketching, cricket, reading.","Which part of you showed up?"],
+["Close the day early","Pick a stop time for work. Put the phone in another room for 15 minutes before bed.","What was hard about switching off?"],
+["Name what you tolerate","List three things you are putting up with. Choose one and take the smallest step on it.","What step did you take?"],
+["Give full attention","Sit with family or a friend for 15 minutes, phone away, and mostly listen.","What did you hear that you usually miss?"],
+["Plan something to look forward to","Put one experience you want at this age on the calendar.","What did you plan, and when?"],
+["Letter to 2036","Write a short letter to yourself ten years from now, including the gift you want to give.","Which three habits will you carry on?"]];
+const Q=["What would I regret spending another decade worrying about?","What am I sacrificing that I'll wish I had prioritised?","What do I want to experience while I'm still this age?","Which relationships deserve more of my time?","What parts of myself would I love to reconnect with?","What do I refuse to tolerate for another decade?","If I could give my future self one gift, what would it be?"];
+const KEY="eleven-diary-v1";
+let S={name:"",start:{},entries:{}},tab="today",day=today(),armed="";
+try{const s=localStorage.getItem(KEY);if(s)S=Object.assign(S,JSON.parse(s))}catch(e){}
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));$("warn").hidden=true}catch(e){$("warn").hidden=false}}
+const nice=d=>new Date(d+"T12:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const done=()=>new Set(Object.values(S.entries).filter(e=>e.done&&e.ch).map(e=>+e.ch));
+function nextCh(){const d=done();for(let i=1;i<=11;i++)if(!d.has(i))return i;return 0}
+function marks(){const d=done();$("marks").innerHTML=C.map((c,i)=>`<i class="${d.has(i+1)?"done":""}">${i+1}</i>`).join("")}
+function put(k,v){const e=S.entries[day]||(S.entries[day]={ch:nextCh()});e[k]=v;save();marks()}
+const area=(id,label,v)=>`<label for="${id}">${esc(label)}</label><textarea id="${id}">${esc(v)}</textarea>`;
+const scale=(k,label,v,lo,hi)=>`<label>${label} <span class="mute">1 ${lo}, 5 ${hi}</span></label><div class="row scale">${[1,2,3,4,5].map(n=>`<button data-k="${k}" data-v="${n}" aria-pressed="${v==n}">${n}</button>`).join("")}</div>`;
+function todayView(){
+ const e=S.entries[day]||{},n=e.ch??nextCh(),c=C[n-1];
+ return `<div class="card"><label for="date" style="margin-top:0">Diary date</label><input type="date" id="date" value="${day}" max="${today()}">
+ <label for="ch">Challenge</label><select id="ch">${C.map((x,i)=>`<option value="${i+1}" ${n==i+1?"selected":""}>Day ${i+1}: ${x[0]}</option>`).join("")}<option value="0" ${n==0?"selected":""}>No challenge, diary only</option></select>
+ ${c?`<p>${c[1]}</p><button data-done aria-pressed="${!!e.done}">${e.done?"Done ✓":"Mark as done"}</button>${area("reflect",c[2],e.reflect)}`:""}</div>
+ <div class="card"><h2>How was the day?</h2>${scale("mood","Mood",e.mood,"low","great")}${scale("energy","Energy",e.energy,"drained","full")}${scale("stress","Stress",e.stress,"calm","very high")}
+ <div class="row" style="flex-wrap:nowrap"><div style="flex:1"><label for="sleep">Sleep (hours)</label><input id="sleep" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${esc(e.sleep)}"></div><div style="flex:1"><label for="metime">Me-time (minutes)</label><input id="metime" type="number" inputmode="numeric" min="0" max="1440" value="${esc(e.metime)}"></div></div>
+ ${area("wins","Today's win",e.wins)}${area("thanks","Grateful for",e.thanks)}<p class="mute">Saved as you type.</p></div>`}
+function startView(){const s=S.start;return `<div class="card"><h2>Your starting point</h2><p class="mute">Think back to December 2016, then picture December 2036 if nothing changes.</p>
+ <label for="name">Your name</label><input id="name" value="${esc(S.name)}">
+ ${area("s_then","December 2016: where were you, who with, what kept you up?",s.s_then)}${area("s_later","If nothing changes by 2036, how does that feel?",s.s_later)}
+ ${Q.map((q,i)=>area("s_q"+i,(i+1)+". "+q,s["s_q"+i])).join("")}</div>
+ <div class="card"><h2>Three things to do differently in January</h2>${[1,2,3].map(i=>`<label for="s_j${i}">Change ${i}</label><input id="s_j${i}" value="${esc(s["s_j"+i])}">`).join("")}</div>`}
+function diaryView(){const k=Object.keys(S.entries).sort().reverse();
+ return `<div class="card"><h2>Past entries</h2>${k.length?k.map(d=>{const e=S.entries[d];return `<button class="entry" data-open="${d}"><b>${nice(d)}</b><br><span class="mute">${e.ch?"Day "+e.ch+(e.done?" done":" open"):"Diary"}${e.mood?" · mood "+e.mood:""}</span>${e.wins?"<br>"+esc(e.wins):""}</button><button data-del="${d}" class="mute" style="border:0">${armed==d?"Tap again to delete":"Delete"}</button>`}).join(""):"<p>No entries yet. Fill in the Today tab and your first one appears here.</p>"}</div>`}
+function trendView(){const k=Object.keys(S.entries).sort(),last=k.slice(-14);
+ let streak=0,t=new Date(today()+"T12:00Z");if(!S.entries[today()])t.setUTCDate(t.getUTCDate()-1);while(S.entries[t.toISOString().slice(0,10)]){streak++;t.setUTCDate(t.getUTCDate()-1)}
+ const chart=(f,label,max)=>{const v=k.map(d=>parseFloat(S.entries[d][f])).filter(x=>!isNaN(x));return `<div class="card"><h3>${label}</h3><div class="mute">${v.length?"Average "+(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)+" · last "+last.length+" entries":"Nothing logged yet"}</div><div class="bars">${last.map(d=>{const x=parseFloat(S.entries[d][f])||0;return `<i title="${d}: ${x}" style="height:${Math.min(100,x/max*100)}%"></i>`}).join("")}</div></div>`};
+ const m=Math.max(60,...last.map(d=>+S.entries[d].metime||0));
+ return `<div class="card"><h2>${done().size} of 11 challenges done</h2><div>${k.length} days logged · ${streak}-day streak</div></div>${chart("mood","Mood",5)}${chart("energy","Energy",5)}${chart("stress","Stress",5)}${chart("sleep","Sleep hours",10)}${chart("metime","Me-time minutes",m)}`}
+function backupView(){return `<div class="card"><h2>Backup</h2><p>Your diary stays in this browser on this device. Nobody else who opens the app can see it. Clearing browser data erases it, so back up weekly.</p>
+ <div class="row"><button class="fill" id="save">Save backup file</button><button id="copy">Copy backup</button></div>
+ <label for="file">Restore from a backup file</label><input type="file" id="file" accept=".json,.txt,application/json">
+ <label for="paste">Or paste a backup</label><textarea id="paste"></textarea><button id="restore">Restore pasted backup</button><p id="msg" role="status"></p></div>`}
+const V={today:["Today",todayView],start:["Start",startView],diary:["Diary",diaryView],trends:["Trends",trendView],backup:["Backup",backupView]};
+function render(){$("view").innerHTML=V[tab][1]();$("nav").innerHTML=Object.entries(V).map(([k,v])=>`<button data-tab="${k}" ${k==tab?'aria-current="page"':""}>${v[0]}</button>`).join("");marks()}
+function restore(text){try{const d=JSON.parse(text);if(!d.entries||typeof d.entries!="object")throw 0;
+ for(const[k,e]of Object.entries(d.entries))if(/^\d{4}-\d\d-\d\d$/.test(k)&&e){e.ch=Math.min(11,Math.max(0,parseInt(e.ch)||0));for(const f of["mood","energy","stress"])e[f]=parseInt(e[f])||"";S.entries[k]=e}
+ Object.assign(S.start,d.start);S.name=d.name||S.name;save();marks();$("msg").textContent="Backup restored."}catch(e){$("msg").textContent="That is not a diary backup. Choose the file you saved, or paste its full text."}}
+document.addEventListener("click",async ev=>{const b=ev.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.tab){tab=d.tab;armed="";if(tab=="today")day=today();render();scrollTo(0,0)}
+ else if(d.k){put(d.k,+d.v);render()}
+ else if("done" in d){put("done",!(S.entries[day]||{}).done);render()}
+ else if(d.open){day=d.open;tab="today";render();scrollTo(0,0)}
+ else if(d.del){if(armed==d.del){delete S.entries[d.del];armed="";save()}else armed=d.del;render()}
+ else if(b.id=="copy"){try{await navigator.clipboard.writeText(JSON.stringify(S));$("msg").textContent="Copied. Paste it into your notes app."}catch(e){$("paste").value=JSON.stringify(S);$("msg").textContent="Copy did not work. Select the text in the box and copy it."}}
+ else if(b.id=="restore")restore($("paste").value);
+ else if(b.id=="save"){const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download="eleven-diary-"+today()+".json";l.click();setTimeout(()=>URL.revokeObjectURL(u),1e4);$("msg").textContent="Check your Downloads or Files app. If nothing is there, use Copy backup."}});
+document.addEventListener("input",ev=>{const t=ev.target;
+ if(["date","ch","file","paste"].includes(t.id))return;
+ if(t.id=="name"){S.name=t.value;save()}else if(t.id.startsWith("s_")){S.start[t.id]=t.value;save()}else put(t.id,t.value)});
+document.addEventListener("change",async ev=>{const t=ev.target;
+ if(t.id=="date"&&t.value){day=t.value>today()?today():t.value;render()}
+ else if(t.id=="ch"){put("ch",+t.value);put("done",false);render()}
+ else if(t.id=="file"&&t.files[0])restore(await t.files[0].text())});
+render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+navigator.storage?.persist?.().catch(()=>{});
+</script>
+</body>
+</html>
